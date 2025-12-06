@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Marm Note App</title>
+<style>
+:root{
+  --bg:#f5f5f5;
+  --panel:#fff;
+  --accent:#ffcc00;
+  --text:#222;
+}
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',sans-serif;}
+body{background:var(--bg);}
+header, footer{padding:16px;text-align:center;background:#fff;color:var(--text);font-weight:bold;box-shadow:0 1px 4px rgba(0,0,0,0.1);}
+main{display:flex;height:calc(100vh - 128px);}
+.panel{background:var(--panel);padding:12px;overflow-y:auto;}
+#folders{width:200px;border-right:1px solid #ddd;}
+#notesList{width:280px;border-right:1px solid #ddd;}
+#editorPanel{flex:1;padding:16px;display:flex;flex-direction:column;}
+#editorTitle{font-size:1.2rem;margin-bottom:8px;}
+#editor{flex:1;border:1px solid #ccc;border-radius:8px;padding:12px;overflow:auto;outline:none;background:#fff;}
+input,button,select{padding:6px 10px;border-radius:6px;border:1px solid #ccc;font-size:14px;}
+button{cursor:pointer;background:var(--accent);border:none;color:#000;transition:0.2s;}
+button:hover{opacity:0.85;}
+.note-item{padding:8px;margin-bottom:6px;border-radius:6px;cursor:pointer;transition:0.2s;}
+.note-item:hover{background:rgba(255,204,0,0.2);}
+.note-item.active{background:var(--accent);color:#000;}
+@media(max-width:900px){
+  main{flex-direction:column;}
+  #folders,#notesList{width:100%;border-right:none;border-bottom:1px solid #ddd;}
+  #editorPanel{padding:12px;}
+}
+</style>
+</head>
+<body>
+
+<header>Marm Note App — Created by Abdulmalik Ibrahim</header>
+
+<main>
+  <!-- Left: Folders -->
+  <div id="folders" class="panel">
+    <strong>Folders</strong>
+    <ul style="list-style:none;margin-top:8px;">
+      <li>Quick Notes</li>
+      <li>All Notes</li>
+      <li>Personal</li>
+      <li>Work</li>
+      <li>Archived</li>
+    </ul>
+  </div>
+
+  <!-- Middle: Notes List -->
+  <div id="notesList" class="panel">
+    <input type="text" id="search" placeholder="Search notes..." style="width:100%;margin-bottom:8px;">
+    <div id="noteItems"></div>
+    <button id="newNoteBtn" style="margin-top:12px;width:100%;">+ New Note</button>
+  </div>
+
+  <!-- Right: Editor -->
+  <div id="editorPanel">
+    <input type="text" id="editorTitle" placeholder="Note Title">
+    <div id="editorToolbar" style="margin-bottom:8px;">
+      <button onclick="format('bold')"><b>B</b></button>
+      <button onclick="format('italic')"><i>I</i></button>
+      <button onclick="format('underline')"><u>U</u></button>
+      <button onclick="format('strikeThrough')">S</button>
+      <button onclick="format('insertUnorderedList')">• List</button>
+      <button onclick="format('insertOrderedList')">1. List</button>
+      Font: <select onchange="format('fontName', this.value)"><option value="">Default</option><option>Arial</option><option>Courier New</option><option>Times New Roman</option></select>
+      Size: <select onchange="format('fontSize', this.value)"><option value="">Default</option><option value="3">12px</option><option value="4">16px</option><option value="5">18px</option></select>
+      Text: <input type="color" id="textColor" onchange="setTextColor(this.value)">
+      Highlight: <input type="color" id="highlightColor" onchange="setHighlightColor(this.value)">
+    </div>
+    <div id="editor" contenteditable="true" spellcheck="true"></div>
+    <div style="margin-top:8px;">
+      <button onclick="fixPunctuation()">Fix Punctuation</button>
+      <button onclick="saveNote()">Save Note</button>
+    </div>
+  </div>
+</main>
+
+<footer>© 2025 Marm Note App</footer>
+
+<script>
+let notes=JSON.parse(localStorage.getItem('notes')||'[]');
+let activeIndex=-1;
+
+const noteItems=document.getElementById('noteItems');
+const editor=document.getElementById('editor');
+const editorTitle=document.getElementById('editorTitle');
+
+function renderNotes(){
+  noteItems.innerHTML='';
+  const searchText=document.getElementById('search').value.toLowerCase();
+  notes.forEach((n,i)=>{
+    if(n.title.toLowerCase().includes(searchText)||n.content.toLowerCase().includes(searchText)){
+      const div=document.createElement('div');
+      div.className='note-item'+(i===activeIndex?' active':'');
+      div.textContent=n.title||'Untitled';
+      div.onclick=()=>{activeIndex=i; loadNote(i);}
+      noteItems.appendChild(div);
+    }
+  });
+}
+
+function loadNote(index){
+  const n=notes[index];
+  editorTitle.value=n.title;
+  editor.innerHTML=n.content;
+}
+
+function newNote(){
+  activeIndex=-1;
+  editorTitle.value='';
+  editor.innerHTML='';
+}
+
+function saveNote(){
+  const title=editorTitle.value||'Untitled';
+  const content=editor.innerHTML;
+  const date=new Date().toLocaleDateString();
+  if(activeIndex>=0){notes[activeIndex]={title,content,date};}
+  else{notes.push({title,content,date}); activeIndex=notes.length-1;}
+  localStorage.setItem('notes',JSON.stringify(notes));
+  renderNotes();
+}
+
+function format(cmd,val=null){document.execCommand(cmd,false,val);editor.focus();}
+function setTextColor(color){document.execCommand('foreColor',false,color);}
+function setHighlightColor(color){document.execCommand('hiliteColor',false,color);}
+function fixPunctuation(){
+  let text=editor.innerText;
+  text=text.replace(/([!?.,])\1+/g,'$1');
+  text=text.replace(/\s+([!?.,;:])/g,'$1');
+  text=text.replace(/([!?.,;:])([^\s])/g,'$1 $2');
+  text=text.replace(/(?:^|[.?!]\s+)(\w)/g,(m,p)=>p.toUpperCase());
+  editor.innerHTML=text;
+}
+
+document.getElementById('search').addEventListener('input',renderNotes);
+document.getElementById('newNoteBtn').addEventListener('click',newNote);
+
+renderNotes();
+</script>
+</body>
+</html>
